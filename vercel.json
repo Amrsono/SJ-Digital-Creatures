@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://greeting-upc-refresh-cancellation.trycloudflare.com/api/$1"
+      "destination": "https://linking-scheduling-may-serum.trycloudflare.com/api/$1"
     },
     {
       "source": "/(.*)",
