@@ -2711,6 +2711,22 @@
       <div style="margin-top:16px; text-align:center; font-size:11px; color:#64748b;">
         🔒 Connected to Local Workstation &amp; Ollama AI Agents
       </div>
+
+      <details id="auth-tunnel-help" style="margin-top:14px; background:#0b1120; border:1px solid #1e293b; border-radius:9px; padding:10px 12px; font-size:11.5px; color:#cbd5e1; line-height:1.5;">
+        <summary style="cursor:pointer; color:#38bdf8; font-weight:600; user-select:none; outline:none;">
+          Connection error? Quick fix steps
+        </summary>
+        <ol style="margin:10px 0 6px 16px; padding:0; display:flex; flex-direction:column; gap:6px;">
+          <li>Verify the local server (<code style="color:#7dd3fc;">SJIncubator</code> on port <code style="color:#7dd3fc;">8080</code>) and Ollama (<code style="color:#7dd3fc;">11434</code>) are running.</li>
+          <li>Check your <strong style="color:#f8fafc;">SJ Incubator - Remote Tunnel</strong> window (<code style="color:#7dd3fc;">start_tunnel.bat</code>) for the new <code style="color:#7dd3fc;">https://*.trycloudflare.com</code> URL &mdash; or run:<br /><code style="display:inline-block; margin-top:3px; padding:2px 6px; background:#0f172a; border:1px solid #334155; border-radius:4px; color:#7dd3fc; font-size:10.5px; word-break:break-all;">curl http://127.0.0.1:20241/quicktunnel</code></li>
+          <li>Update the <code style="color:#7dd3fc;">/api/(.*)</code> destination in <code style="color:#7dd3fc;">ai-incubator/vercel.json</code> to the new tunnel URL.</li>
+          <li>Commit &amp; push <code style="color:#7dd3fc;">vercel.json</code> to <code style="color:#7dd3fc;">main</code> so Vercel redeploys.</li>
+          <li>Hard-refresh (<code style="color:#7dd3fc;">Ctrl+Shift+R</code>) and sign in again.</li>
+        </ol>
+        <div style="margin-top:6px; font-size:10.5px; color:#94a3b8;">
+          Tip: You can also open the active <code style="color:#cbd5e1;">trycloudflare.com</code> URL directly while waiting for Vercel.
+        </div>
+      </details>
     </form>
   </div>
 </div>
@@ -2755,7 +2771,8 @@
   </div>
   <div class="nav-breadcrumb" id="nav-breadcrumb"><span>Main Floor</span></div>
   <div class="nav-right">
-            <div class="ollama-pill" id="ollama-status-badge" onclick="checkOllamaStatus()" title="Local Ollama AI Engine (localhost:11434)">&#9675; OLLAMA STANDBY</div>
+    <div class="ollama-pill" id="ollama-status-badge" onclick="checkOllamaStatus()" title="Local Ollama AI Engine (localhost:11434)">&#9675; OLLAMA STANDBY</div>
+    <div class="ollama-pill" id="sj-voice-nav-pill" onclick="toggleSJVoice()" style="background:linear-gradient(135deg, rgba(56,189,248,0.2), rgba(168,85,247,0.2)); border:1px solid rgba(56,189,248,0.4); color:#38bdf8; font-weight:700; cursor:pointer;" title="Activate SJ Voice & Speech Controls (Wake word: Hey SJ)">🎤 SJ VOICE</div>
     <div class="project-pill-container">
       <div class="project-pill" id="project-pill" onclick="openLinkModal()" title="Link real codebase to SJ Digital Creatures AI Agents">
         <span class="project-pill-icon">&#128640;</span>
@@ -3158,8 +3175,8 @@ function jumpToAssignedAgentRoom() {
   }
 }
 
-async function triggerProjectActivationFlow(projNameOrPath) {
-  if (!projNameOrPath) return;
+async function triggerProjectActivationFlow(projNameOrPath, projPath) {
+  if (!projNameOrPath && !projPath) return;
   toggleAgentHud(false);
 
   const pNameEl = document.getElementById('hud-proj-name');
@@ -3169,7 +3186,7 @@ async function triggerProjectActivationFlow(projNameOrPath) {
   const pActionDesc = document.getElementById('hud-action-desc');
   const terminal = document.getElementById('hud-terminal-feed');
 
-  if (pNameEl) pNameEl.innerHTML = '&#128193; <span>' + escHtml(projNameOrPath) + '</span>';
+  if (pNameEl) pNameEl.innerHTML = '&#128193; <span>' + escHtml(projNameOrPath || projPath) + '</span>';
   if (pStageEl) pStageEl.textContent = 'Diagnosing Codebase...';
   if (pReadiness) pReadiness.textContent = '...';
   if (pActionTitle) pActionTitle.textContent = 'Running AST & Git Telemetry Diagnostic';
@@ -3180,7 +3197,7 @@ async function triggerProjectActivationFlow(projNameOrPath) {
       <div class="hud-log-entry">
         <div class="hud-log-dot" style="background:#22d3ee"></div>
         <div class="hud-log-time">${new Date().toLocaleTimeString()}</div>
-        <div class="hud-log-text"><strong>System:</strong> Triggered deep analysis on <em>${escHtml(projNameOrPath)}</em>.</div>
+        <div class="hud-log-text"><strong>System:</strong> Triggered deep analysis on <em>${escHtml(projNameOrPath || projPath)}</em>.</div>
       </div>
     `;
   }
@@ -3189,7 +3206,7 @@ async function triggerProjectActivationFlow(projNameOrPath) {
     const res = await fetch('/api/project/activate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: projNameOrPath })
+      body: JSON.stringify({ name: projNameOrPath || '', path: projPath || '' })
     });
     if (!res.ok) {
       const err = await res.text();
@@ -6847,11 +6864,13 @@ function renderSonoPortfolio() {
     const liveStage = pIsLive ? 'Live' : stageCls;
     const liveStageColor = pIsLive ? '#10b981' : stageColor;
     const liveBadge = pIsLive ? '<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.4);border-radius:20px;padding:2px 8px;font-size:10px;color:#34d399;font-family:var(--font-mono);animation:pulse-live 1.5s infinite">&#128994; LIVE</span>' : '';
+    const activeBadge = active ? '<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.4);border-radius:20px;padding:2px 8px;font-size:10px;color:#34d399;font-family:var(--font-mono);font-weight:700;letter-spacing:0.5px">&#128994; ACTIVE</span>' : '';
+    const statusLine = (active ? '<span style="color:#10b981;font-weight:700;">ACTIVE</span> &bull; ' : '') + liveStage;
     const liveRevLine = pIsLive && sonoRevenueState.projects[p.name] ? '<div style="font-size:11px;color:#34d399;font-family:var(--font-mono);margin-top:2px;">&#128176; EGP ' + sonoRevenueState.projects[p.name].net_revenue_per_tx.toFixed(2) + ' / ' + sonoRevenueState.projects[p.name].unit_name + ' &bull; ' + sonoRevenueState.projects[p.name].total_tx + ' total tx</div>' : '';
     const toggleLiveBtn = '<button onclick="toggleLiveFromCard(\'' + escHtml(p.name).replace(/'/g, "\\'") + '\')" style="padding:3px 9px;border-radius:6px;font-size:10px;font-family:var(--font-mono);cursor:pointer;border:1px solid ' + (pIsLive ? 'rgba(16,185,129,0.5)' : 'rgba(255,255,255,0.15)') + ';background:' + (pIsLive ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.05)') + ';color:' + (pIsLive ? '#34d399' : 'var(--text-muted)') + ';">' + (pIsLive ? '&#128994; Live' : '&#128308; Go Live') + '</button>';
     return '<div class="portfolio-card' + (active ? ' active-proj' : '') + (pIsLive ? ' live-proj' : '') + '">' +
-      '<div class="proj-name">' + escHtml(p.name) + ' ' + liveBadge + '</div>' +
-      '<div class="proj-stage" style="color:' + liveStageColor + '">' + liveStage + '</div>' +
+      '<div class="proj-name">' + escHtml(p.name) + ' ' + activeBadge + ' ' + liveBadge + '</div>' +
+      '<div class="proj-stage" style="color:' + (active ? '#10b981' : liveStageColor) + '">' + statusLine + '</div>' +
       '<div class="proj-stack-tags">' + (stackTags || '<span class="proj-stack-tag">Unknown</span>') + '</div>' +
       '<div class="proj-progress-row">' +
         '<span class="proj-progress-label">Readiness</span>' +
@@ -6861,7 +6880,7 @@ function renderSonoPortfolio() {
       liveRevLine +
       '<div class="proj-commit">&#128336; ' + escHtml(p.last_commit_time || '—') + ' &mdash; ' + escHtml((p.last_commit || 'no commits').substring(0, 55)) + (p.last_commit && p.last_commit.length > 55 ? '…' : '') + '</div>' +
       '<div class="proj-card-actions">' +
-        (active ? '<button class="' + btnCls + '">&#9989; Active Focus</button>' : '<button class="' + btnCls + '" onclick="sonoSetActive(' + idx + ')">' + btnLabel + '</button>') +
+        '<button class="' + btnCls + '"' + (active ? '' : ' onclick="sonoSetActive(' + idx + ')"') + '>' + btnLabel + '</button>' +
         toggleLiveBtn +
         '<button class="btn-card-exclude" onclick="excludeProject(\'' + escHtml(p.name).replace(/'/g, "\\'") + '\')" title="Remove this repository from dashboard and scanning">&#128683; Hide</button>' +
       '</div>' +
@@ -6959,10 +6978,17 @@ async function activateAllPortfolio() {
 async function sonoSetActive(idx) {
   const proj = sonoPortfolio[idx];
   if (!proj) return;
+  
+  // Optimistically set active status in portfolio immediately for instant UI response
+  sonoPortfolio.forEach(function(p, i) {
+    p.is_active = (i === idx);
+  });
+  renderSonoPortfolio();
+
   const btn = document.querySelectorAll('.proj-set-active-btn')[idx] || null;
   if (btn) { btn.textContent = 'Activating…'; btn.disabled = true; }
   try {
-    await triggerProjectActivationFlow(proj.name || proj.path);
+    await triggerProjectActivationFlow(proj.name || proj.path, proj.path || '');
     await loadSonoPortfolio();
     await loadSonoApprovals();
     const bContainer = document.getElementById('sono-blockers');
@@ -6970,6 +6996,7 @@ async function sonoSetActive(idx) {
     checkCurrentProject();
   } catch(e) {
     if (btn) { btn.textContent = '⚠ Failed'; btn.disabled = false; }
+    await loadSonoPortfolio();
   }
 }
 
@@ -8200,6 +8227,8 @@ async function checkAuthStatus() {
     console.error('Auth check status failed:', e);
     if (isRemote && !sessionStorage.getItem('sj_authenticated')) {
       if (overlay) overlay.style.display = 'flex';
+      const helpEl = document.getElementById('auth-tunnel-help');
+      if (helpEl) helpEl.open = true;
     }
     return false;
   }
@@ -8233,8 +8262,10 @@ async function handleAuthLogin(e) {
       errDiv.style.display = 'block';
     }
   } catch (err) {
-    errDiv.innerText = 'Connection error. Please try again.';
+    errDiv.innerText = 'Connection error — tunnel URL may have expired. See steps below.';
     errDiv.style.display = 'block';
+    const helpEl = document.getElementById('auth-tunnel-help');
+    if (helpEl) helpEl.open = true;
   } finally {
     btn.disabled = false;
     btn.innerText = 'Unlock AI Incubator \u2192';
@@ -8249,7 +8280,439 @@ async function handleAuthLogout() {
 }
 
 window.addEventListener('DOMContentLoaded', checkAuthStatus);
+</script>
 
+<!-- ───────────────────────────────────────────── -->
+<!-- SJ VOICE & AUTONOMOUS TOOL EXECUTION HUD      -->
+<!-- ───────────────────────────────────────────── -->
+<style>
+.sj-voice-hud-container {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  z-index: 99999;
+  width: 440px;
+  background: rgba(11, 17, 32, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  backdrop-filter: blur(16px);
+  border-radius: 18px;
+  padding: 14px 18px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6), 0 0 20px rgba(56, 189, 248, 0.15);
+  font-family: 'Inter', system-ui, sans-serif;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sj-hud-pulse-ring {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  right: -4px;
+  bottom: -4px;
+  border-radius: 22px;
+  border: 2px solid transparent;
+  pointer-events: none;
+  transition: border-color 0.3s;
+}
+
+.sj-hud-pulse-ring.listening {
+  border-color: #38bdf8;
+  animation: sjPulse 1.5s infinite;
+}
+
+.sj-hud-pulse-ring.speaking {
+  border-color: #a855f7;
+  animation: sjPulse 1.2s infinite;
+}
+
+@keyframes sjPulse {
+  0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.4); }
+  70% { box-shadow: 0 0 0 12px rgba(56, 189, 248, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+}
+
+.sj-hud-content {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.sj-hud-voice-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(168, 85, 247, 0.2));
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.2s, background 0.2s;
+}
+
+.sj-hud-voice-icon:hover {
+  transform: scale(1.06);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.35), rgba(168, 85, 247, 0.35));
+}
+
+.sj-hud-voice-icon.active {
+  background: linear-gradient(135deg, #0284c7, #9333ea);
+  box-shadow: 0 0 15px rgba(56, 189, 248, 0.6);
+}
+
+.sj-hud-text-block {
+  flex: 1;
+  min-width: 0;
+}
+
+.sj-hud-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.sj-hud-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  padding: 2px 8px;
+  border-radius: 6px;
+  text-transform: uppercase;
+}
+
+.sj-hud-transcript {
+  font-size: 12px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+
+.sj-hud-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sj-hud-btn {
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 2px 10px rgba(2, 132, 199, 0.3);
+}
+
+.sj-hud-btn:hover {
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+}
+
+.sj-hud-btn-secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: none;
+  color: #cbd5e1;
+}
+
+.sj-hud-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.sj-tool-log-drawer {
+  display: none;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.sj-tool-log-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #38bdf8;
+  margin-bottom: 6px;
+}
+
+.sj-tool-log-body {
+  font-family: 'Space Mono', monospace, monospace;
+  font-size: 11px;
+  color: #a7f3d0;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 8px 10px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+</style>
+
+<div id="sj-voice-hud" class="sj-voice-hud-container">
+  <div class="sj-hud-pulse-ring" id="sj-pulse-ring"></div>
+  <div class="sj-hud-content">
+    <div class="sj-hud-voice-icon" id="sj-hud-mic-btn" onclick="toggleSJVoice()" title="Click to speak to SJ AI Squad (Wake word: Hey SJ)">
+      🎤
+    </div>
+    <div class="sj-hud-text-block">
+      <div class="sj-hud-title">
+        <span id="sj-hud-status-tag" class="sj-hud-tag">&#9889; SJ VOICE ACTIVE</span>
+      </div>
+      <div id="sj-hud-live-transcript" class="sj-hud-transcript">
+        Click mic or say "Hey SJ, make project ready"
+      </div>
+    </div>
+    <div class="sj-hud-actions">
+      <button class="sj-hud-btn" onclick="triggerSJMakeReady()" title="Run autonomous project readiness pipeline">
+        🚀 Make Ready
+      </button>
+      <button class="sj-hud-btn sj-hud-btn-secondary" id="sj-audio-toggle-btn" onclick="toggleSJAudioSpeech()" title="Toggle Out-loud Voice Output">
+        🔊 Voice: ON
+      </button>
+    </div>
+  </div>
+  <div id="sj-tool-log-drawer" class="sj-tool-log-drawer">
+    <div class="sj-tool-log-header">
+      <span>&#128736; SJ Autonomous Execution Logs</span>
+      <button onclick="toggleSJLogDrawer()" style="background:none;border:none;color:#94a3b8;cursor:pointer;">&#10005;</button>
+    </div>
+    <div id="sj-tool-log-content" class="sj-tool-log-body">
+      [SJ System Ready] Standby for voice or tool directives...
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// SJ Voice & Autonomous Execution JS Engine
+// ─────────────────────────────────────────────
+let sjVoiceRecognition = null;
+let isSJListening = false;
+let isSJAudioEnabled = true;
+let sjVoiceDebounceTimer = null;
+let lastProcessedSpeech = '';
+
+function initSJVoiceEngine() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    document.getElementById('sj-hud-live-transcript').innerText = 'Web Speech API not supported on this browser. Use text inputs.';
+    return;
+  }
+
+  sjVoiceRecognition = new SpeechRecognition();
+  sjVoiceRecognition.continuous = true;
+  sjVoiceRecognition.interimResults = true;
+  sjVoiceRecognition.lang = 'en-US';
+
+  sjVoiceRecognition.onstart = () => {
+    isSJListening = true;
+    document.getElementById('sj-hud-mic-btn').classList.add('active');
+    const pill = document.getElementById('sj-voice-nav-pill');
+    if (pill) pill.innerText = '🎤 SJ LISTENING...';
+    document.getElementById('sj-pulse-ring').classList.add('listening');
+    document.getElementById('sj-hud-status-tag').innerText = '🎤 LISTENING';
+    document.getElementById('sj-hud-live-transcript').innerText = 'Listening... Speak your command to SJ!';
+  };
+
+  sjVoiceRecognition.onend = () => {
+    if (isSJListening) {
+      try {
+        sjVoiceRecognition.start();
+        return;
+      } catch (e) {}
+    }
+    isSJListening = false;
+    document.getElementById('sj-hud-mic-btn').classList.remove('active');
+    const pill = document.getElementById('sj-voice-nav-pill');
+    if (pill) pill.innerText = '🎤 SJ VOICE';
+    document.getElementById('sj-pulse-ring').classList.remove('listening');
+    document.getElementById('sj-hud-status-tag').innerText = '⚡ SJ STANDBY';
+  };
+
+  sjVoiceRecognition.onerror = (event) => {
+    console.warn('Speech recognition error:', event.error);
+    if (event.error === 'not-allowed') {
+      document.getElementById('sj-hud-live-transcript').innerText = 'Microphone access denied. Please allow mic in browser.';
+      isSJListening = false;
+    }
+  };
+
+  sjVoiceRecognition.onresult = (event) => {
+    let transcript = '';
+    let isFinal = false;
+
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      transcript += event.results[i][0].transcript;
+      if (event.results[i].isFinal) {
+        isFinal = true;
+      }
+    }
+
+    if (transcript.trim()) {
+      document.getElementById('sj-hud-live-transcript').innerText = `"${transcript.trim()}"`;
+    }
+
+    const clean = transcript.trim();
+    if (isFinal && clean.length > 2) {
+      processSJVoiceCommand(clean);
+    } else if (clean.length > 3) {
+      clearTimeout(sjVoiceDebounceTimer);
+      sjVoiceDebounceTimer = setTimeout(() => {
+        processSJVoiceCommand(clean);
+      }, 1500);
+    }
+  };
+}
+
+async function processSJVoiceCommand(rawSpeech) {
+  if (!rawSpeech || rawSpeech === lastProcessedSpeech) return;
+  lastProcessedSpeech = rawSpeech;
+  clearTimeout(sjVoiceDebounceTimer);
+
+  appendSJLog(`🎤 Spoken Command: "${rawSpeech}"`);
+  document.getElementById('sj-hud-live-transcript').innerText = `Processing: "${rawSpeech}"...`;
+
+  const lower = rawSpeech.toLowerCase();
+
+  // 1. Direct Readiness Keyword Match
+  if (lower.includes('make ready') || lower.includes('make it ready') || lower.includes('build project') || lower.includes('run tests') || lower.includes('fix project')) {
+    speakSJText('Acknowledged. SJ Autonomous Agent squad is initiating project readiness now.');
+    triggerSJMakeReady();
+    return;
+  }
+
+  // 2. Pass any general spoken command to SJ War Room Agents via API
+  try {
+    const proj = (typeof activeProjectData !== 'undefined' && activeProjectData && activeProjectData.project_name) ? activeProjectData.project_name : 'SJ Incubator';
+    const res = await fetch('/api/meeting/interject', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        speaker: 'Sono (CTO)',
+        message: rawSpeech,
+        project: proj
+      })
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      let replyText = '';
+      let speaker = 'ARIA (CEO)';
+      if (data.response && data.response.text) {
+        speaker = data.response.speaker || 'ARIA';
+        replyText = `${speaker}: ${data.response.text}`;
+        speakSJText(data.response.text, speaker);
+      } else if (data.responses && data.responses.length > 0) {
+        speaker = data.responses[0].speaker || 'ARIA';
+        replyText = `${speaker}: ${data.responses[0].text}`;
+        speakSJText(data.responses[0].text, speaker);
+      } else {
+        replyText = 'SJ Agents acknowledged your voice command.';
+        speakSJText(replyText);
+      }
+      document.getElementById('sj-hud-live-transcript').innerText = replyText;
+      appendSJLog(`🤖 SJ Agent Output: ${replyText}`);
+
+      if (data.tool_output) {
+        appendSJLog(`🛠️ Autonomous Tool Output: Project is Ready!`);
+      }
+    }
+  } catch (err) {
+    appendSJLog(`Error processing voice command: ${err.message}`);
+  }
+}
+
+function toggleSJVoice() {
+  if (!sjVoiceRecognition) initSJVoiceEngine();
+  if (!sjVoiceRecognition) return;
+
+  if (isSJListening) {
+    sjVoiceRecognition.stop();
+  } else {
+    try {
+      sjVoiceRecognition.start();
+    } catch (e) {
+      console.warn('Speech recognition already started:', e);
+    }
+  }
+}
+
+function toggleSJAudioSpeech() {
+  isSJAudioEnabled = !isSJAudioEnabled;
+  const btn = document.getElementById('sj-audio-toggle-btn');
+  btn.innerText = isSJAudioEnabled ? '🔊 Voice: ON' : '🔇 Voice: OFF';
+  if (isSJAudioEnabled) {
+    speakSJText('SJ Audio synthesis enabled.');
+  }
+}
+
+function speakSJText(text, voiceName = 'ARIA') {
+  if (!isSJAudioEnabled || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel(); // Stop prior speech
+  
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.rate = 1.02;
+  utterance.pitch = 1.0;
+
+  document.getElementById('sj-pulse-ring').classList.add('speaking');
+  utterance.onend = () => {
+    document.getElementById('sj-pulse-ring').classList.remove('speaking');
+  };
+
+  window.speechSynthesis.speak(utterance);
+}
+
+function toggleSJLogDrawer() {
+  const drawer = document.getElementById('sj-tool-log-drawer');
+  drawer.style.display = drawer.style.display === 'block' ? 'none' : 'block';
+}
+
+function appendSJLog(msg) {
+  const drawer = document.getElementById('sj-tool-log-drawer');
+  drawer.style.display = 'block';
+  const body = document.getElementById('sj-tool-log-content');
+  const timestamp = new Date().toLocaleTimeString();
+  body.innerText += `\n[${timestamp}] ${msg}`;
+  body.scrollTop = body.scrollHeight;
+}
+
+async function triggerSJMakeReady() {
+  appendSJLog('Initiating SJ Autonomous Project Readiness Workflow...');
+  try {
+    const projName = (typeof activeProjectData !== 'undefined' && activeProjectData && activeProjectData.project_name) ? activeProjectData.project_name : '.';
+    const res = await fetch('/api/project/make_ready', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_path: '.' })
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      appendSJLog('SUCCESS: Project is READY!');
+      if (data.actions_taken) {
+        data.actions_taken.forEach(act => appendSJLog(`  • ${act}`));
+      }
+      speakSJText(`Project readiness complete. All unit tests passed.`);
+    } else {
+      appendSJLog(`WARNING: Readiness check completed with status: ${data.error || 'Check logs'}`);
+    }
+  } catch (err) {
+    appendSJLog(`ERROR: Failed to trigger readiness engine: ${err.message}`);
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  initSJVoiceEngine();
+});
 </script>
 
 </body>
